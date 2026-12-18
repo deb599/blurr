@@ -1,0 +1,165 @@
+modules:
+  confluence:globalPage:
+    - key: tightlips-page
+      resource: tightlips-ui
+      resolver:
+        function: resolver
+      title: Blurr
+      route: blurr
+  confluence:contentBylineItem:
+    - key: blurr-byline
+      resource: tightlips-ui
+      resolver:
+        function: resolver
+      title: Blurr
+      tooltip: Words on this page AI agents could piece together
+      viewportSize: large
+      dynamicProperties:
+        function: byline-props-fn
+  confluence:pageBanner:
+    - key: blurr-banner
+      resource: tightlips-ui
+      resolver:
+        function: resolver
+  confluence:contextMenu:
+    - key: blurr-select
+      resource: blurr-page-ui
+      resolver:
+        function: resolver
+      title: Blur this for AI agents
+      viewportSize: small
+  trigger:
+    - key: page-change
+      function: page-change-fn
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+  consumer:
+    - key: blurr-work-consumer
+      queue: blurr-work
+      function: work-fn
+  scheduledTrigger:
+    - key: daily-scan
+      function: daily-fn
+      interval: day
+  action:
+    - key: list-secrets
+      name: List watched secrets
+      function: list-secrets-fn
+      actionVerb: GET
+      description: Lists the secrets Blurr watches and, for each, whether one
+        agent or a group of agents could work it out, which agents, and the
+        smallest fix.
+      inputs:
+        scope:
+          title: Scope
+          type: string
+          required: false
+          description: Optional. Leave empty.
+    - key: check-secret
+      name: Check one secret
+      function: check-secret-fn
+      actionVerb: GET
+      description: Re-checks one secret now and says which agents could work it out,
+        which key facts are readable, and the smallest fix.
+      inputs:
+        secret:
+          title: Secret
+          type: string
+          required: true
+          description: The secret's name, for example Prices go up in July
+    - key: agent-reach
+      name: What one agent adds
+      function: agent-reach-fn
+      actionVerb: GET
+      description: Shows what one agent can read and how many key facts of each secret
+        it contributes.
+      inputs:
+        agent:
+          title: Agent
+          type: string
+          required: true
+          description: The agent's name, for example Support bot
+    - key: run-proof-test
+      name: Run the proof test
+      function: proof-fn
+      actionVerb: GET
+      description: Shows an AI only the sentences a set of agents can read (no secret
+        name) and reports what it worked out, and whether that reveals the
+        secret.
+      inputs:
+        secret:
+          title: Secret
+          type: string
+          required: true
+          description: The secret's name, for example Prices go up in July
+        agents:
+          title: Agents
+          type: string
+          required: false
+          description: Optional. Agent names separated by commas. Leave empty to test the
+            smallest group that can work it out.
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: page-change-fn
+      handler: index.onPageChange
+    - key: daily-fn
+      handler: index.dailyScan
+      timeoutSeconds: 300
+    - key: list-secrets-fn
+      handler: index.actListSecrets
+    - key: check-secret-fn
+      handler: index.actCheckSecret
+    - key: agent-reach-fn
+      handler: index.actAgentReach
+    - key: proof-fn
+      handler: index.actProofTest
+    - key: byline-props-fn
+      handler: index.bylineProps
+    - key: work-fn
+      handler: index.workRun
+      timeoutSeconds: 600
+  llm:
+    - key: tightlips-llm
+      model:
+        - claude
+resources:
+  - key: tightlips-ui
+    path: static/mosaic/build
+  - key: blurr-page-ui
+    path: static/page/build
+permissions:
+  scopes:
+    - storage:app
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - write:confluence-content
+    - read:confluence-space.summary
+    - write:confluence-space
+    - read:confluence-content.permission
+    - read:confluence-user
+    - read:confluence-groups
+    - read:page:confluence
+    - write:page:confluence
+    - delete:page:confluence
+    - delete:content:confluence
+    - write:comment:confluence
+    - read:space:confluence
+    - read:content.restriction:confluence
+    - write:content.restriction:confluence
+    - read:content.permission:confluence
+    - read:content-details:confluence
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:space:confluence
+  content:
+    styles:
+      - unsafe-inline
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/ca4c6ea2-0cd5-4d20-ac5b-88f1038f1fba
